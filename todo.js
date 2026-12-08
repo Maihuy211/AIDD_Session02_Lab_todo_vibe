@@ -3,15 +3,20 @@ const path = require('node:path');
 
 const DATA_FILE = path.join(__dirname, 'todos.json');
 
-function loadTodos() {
-  if (!fs.existsSync(DATA_FILE)) return [];
+function loadData() {
+  if (!fs.existsSync(DATA_FILE)) return { nextId: 1, items: [] };
   const raw = fs.readFileSync(DATA_FILE, 'utf8').trim();
-  if (!raw) return [];
-  return JSON.parse(raw);
+  if (!raw) return { nextId: 1, items: [] };
+  const parsed = JSON.parse(raw);
+  if (Array.isArray(parsed)) {
+    const maxId = parsed.reduce((m, t) => Math.max(m, t.id), 0);
+    return { nextId: maxId + 1, items: parsed };
+  }
+  return { nextId: parsed.nextId || 1, items: parsed.items || [] };
 }
 
-function saveTodos(todos) {
-  fs.writeFileSync(DATA_FILE, JSON.stringify(todos, null, 2), 'utf8');
+function saveData(data) {
+  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
 }
 
 function fail(msg) {
@@ -48,15 +53,15 @@ if (cmd === 'add') {
     fail('Tên việc không được rỗng.');
   }
   const cleanTitle = title.trim();
-  const todos = loadTodos();
-  const maxId = todos.reduce((m, t) => Math.max(m, t.id), 0);
-  const newTodo = { id: maxId + 1, title: cleanTitle, done: false };
+  const data = loadData();
+  const newTodo = { id: data.nextId, title: cleanTitle, done: false };
   if (due !== null) newTodo.due = due;
-  todos.push(newTodo);
-  saveTodos(todos);
+  data.nextId += 1;
+  data.items.push(newTodo);
+  saveData(data);
   console.log(`Đã thêm #${newTodo.id}: ${newTodo.title}`);
 } else if (cmd === 'list') {
-  const todos = loadTodos().slice().sort((a, b) => a.id - b.id);
+  const todos = loadData().items.slice().sort((a, b) => a.id - b.id);
   if (todos.length === 0) {
     console.log('Chưa có việc nào.');
   } else {
@@ -71,13 +76,13 @@ if (cmd === 'add') {
   if (!Number.isInteger(id) || id <= 0) {
     fail('Số việc không hợp lệ.');
   }
-  const todos = loadTodos();
-  const task = todos.find(t => t.id === id);
+  const data = loadData();
+  const task = data.items.find(t => t.id === id);
   if (!task) {
     fail(`Không tìm thấy việc #${id}.`);
   }
   task.done = true;
-  saveTodos(todos);
+  saveData(data);
   console.log(`Đã xong #${task.id}: ${task.title}`);
 } else if (cmd === 'rename') {
   const id = Number(args[0]);
@@ -88,14 +93,27 @@ if (cmd === 'add') {
   if (typeof newTitle !== 'string' || newTitle.trim().length === 0) {
     fail('Tên việc mới không được rỗng.');
   }
-  const todos = loadTodos();
-  const task = todos.find(t => t.id === id);
+  const data = loadData();
+  const task = data.items.find(t => t.id === id);
   if (!task) {
     fail(`Không tìm thấy việc #${id}.`);
   }
   task.title = newTitle.trim();
-  saveTodos(todos);
+  saveData(data);
   console.log(`Đã đổi tên #${task.id}: ${task.title}`);
+} else if (cmd === 'delete') {
+  const id = Number(args[0]);
+  if (!Number.isInteger(id) || id <= 0) {
+    fail('Số việc không hợp lệ.');
+  }
+  const data = loadData();
+  const idx = data.items.findIndex(t => t.id === id);
+  if (idx === -1) {
+    fail(`Không tìm thấy việc #${id}.`);
+  }
+  const [removed] = data.items.splice(idx, 1);
+  saveData(data);
+  console.log(`Đã xóa #${removed.id}: ${removed.title}`);
 } else {
-  fail('Lệnh không hợp lệ. Dùng: add, list, done, rename.');
+  fail('Lệnh không hợp lệ. Dùng: add, list, done, rename, delete.');
 }
