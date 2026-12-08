@@ -19,10 +19,31 @@ function fail(msg) {
   process.exit(1);
 }
 
+function isValidDateStr(s) {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y, m, d] = s.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
 const [, , cmd, ...args] = process.argv;
 
 if (cmd === 'add') {
-  const title = args[0];
+  let title = null;
+  let due = null;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--due') {
+      if (i + 1 >= args.length || !isValidDateStr(args[i + 1])) {
+        fail('Hạn phải là ngày có thật dạng YYYY-MM-DD.');
+      }
+      due = args[i + 1];
+      i++;
+    } else if (title === null) {
+      title = args[i];
+    } else {
+      fail('Tham số không hợp lệ.');
+    }
+  }
   if (typeof title !== 'string' || title.trim().length === 0) {
     fail('Tên việc không được rỗng.');
   }
@@ -30,6 +51,7 @@ if (cmd === 'add') {
   const todos = loadTodos();
   const maxId = todos.reduce((m, t) => Math.max(m, t.id), 0);
   const newTodo = { id: maxId + 1, title: cleanTitle, done: false };
+  if (due !== null) newTodo.due = due;
   todos.push(newTodo);
   saveTodos(todos);
   console.log(`Đã thêm #${newTodo.id}: ${newTodo.title}`);
@@ -40,7 +62,8 @@ if (cmd === 'add') {
   } else {
     for (const t of todos) {
       const mark = t.done ? 'x' : ' ';
-      console.log(`#${t.id} [${mark}] ${t.title}`);
+      const dueSuffix = t.due ? ` (hạn ${t.due})` : '';
+      console.log(`#${t.id} [${mark}] ${t.title}${dueSuffix}`);
     }
   }
 } else if (cmd === 'done') {
