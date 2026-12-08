@@ -56,6 +56,23 @@ if (cmd === 'add') {
   task.done = true;
   saveTodos(todos);
   console.log(`Đã xong #${task.id}: ${task.title}`);
+} else if (cmd === 'rename') {
+  const id = Number(args[0]);
+  if (!Number.isInteger(id) || id <= 0) {
+    fail('Số việc không hợp lệ.');
+  }
+  const newTitle = args[1];
+  if (typeof newTitle !== 'string' || newTitle.trim().length === 0) {
+    fail('Tên việc mới không được rỗng.');
+  }
+  const todos = loadTodos();
+  const task = todos.find(t => t.id === id);
+  if (!task) {
+    fail(`Không tìm thấy việc #${id}.`);
+  }
+  task.title = newTitle.trim();
+  saveTodos(todos);
+  console.log(`Đã đổi tên #${task.id}: ${task.title}`);
 } else {
-  fail('Lệnh không hợp lệ. Dùng: add, list, done.');
+  fail('Lệnh không hợp lệ. Dùng: add, list, done, rename.');
 }
